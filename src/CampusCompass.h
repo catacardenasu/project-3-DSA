@@ -7,8 +7,10 @@ using namespace std;
 class CampusCompass {
 private:
     Graph graph;
-    unordered_map<string, string> students; //id: name
-    unordered_map<string, string> classes; //id: name
+    unordered_map<string, Student> students; //id: name
+    unordered_map<string, ClassInfo> classes; //id: name
+
+
     string insert(const string& name, const string& id, int residenceId, const vector<string>& classCodes);
     string remove(const string& id);
     string dropClass(const string& id, const string& classCode);
@@ -23,6 +25,14 @@ private:
 public:
     // Think about what helper functions you will need in the algorithm
     CampusCompass(); // constructor
+
     bool ParseCSV(const string &edges_filepath, const string &classes_filepath);
     bool ParseCommand(const string &command);
+
+    //helpers
+    vector<string> split(const string& line) const;
+    string parseInsert(const string& command);
+    string parseToggle(const vector<string>& tokens);
+    int toMinutes(const string& hhmm) const;                          // "10:40" -> 640
+    void removeClassFromStudent(const string& id, const string& code);
 };
