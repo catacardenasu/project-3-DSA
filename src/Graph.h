@@ -41,11 +41,11 @@ class Graph {
 
 public:
     //getters
-    const Edge* getEdge(int u, int v) const {
+    Edge* getEdge(int u, int v) {
         auto it = graph.find(u);
         if (it == graph.end())
             return nullptr;
-        for (const Edge& e : it->second)
+        for (Edge& e : it->second)
             if (e.to == v)
                 return &e;
         return nullptr;
@@ -62,8 +62,8 @@ public:
         locations[v] = nameV;
     }
     void toggleEdge(int u, int v) {
-        Edge* forward = findEdge(u, v);
-        Edge* backward = findEdge(v, u);
+        Edge* forward = getEdge(u, v);
+        Edge* backward = getEdge(v, u);
         if (forward != nullptr)
             forward->isOpen  = !forward->isOpen;
         if (backward != nullptr)
@@ -71,7 +71,38 @@ public:
     }
 
     //basic graph algos
-    unordered_map<int, int> dijkstra(int src, unordered_map<int, int>& parent) const;
+    unordered_map<int, int> dijkstra(int src, unordered_map<int, int>& parent) const {
+        unordered_map<int, int> dist;
+        parent.clear();
+        for (const auto& entry : graph)
+            dist[entry.first] = INT_MAX;
+        dist[src] = 0;
+        priority_queue<pair<int, int>, vector<pair<int, int>>, greater<pair<int, int>>> pq;
+        pq.push({0, src});
+        while (!pq.empty()) {
+            int d = pq.top().first;
+            int u = pq.top().second;
+            pq.pop();
+
+            if (d > dist[u])
+                continue;
+            auto it = graph.find(u);
+            if (it == graph.end())
+                continue;
+            for (const Edge& e : it->second) {
+                if (!e.isOpen)
+                    continue;
+
+                int newDist = d + e.weight;
+                if (newDist < dist[e.to]) { //relaxing
+                    dist[e.to] = newDist;
+                    parent[e.to] = u;
+                    pq.push({newDist, e.to});
+                }
+            }
+        }
+        return dist;
+    }
     bool stPath(int a, int b) const {
         if (a==b)
             return true;
@@ -100,5 +131,35 @@ public:
         }
         return false;
     }
-    int mstCost(const unordered_set<int>& vertices) const;
+    int mstCost(const unordered_set<int>& vertices) const {
+        if (vertices.empty())
+            return 0;
+        priority_queue<pair<int, int>, vector<pair<int, int>>, greater<pair<int, int>>> pq;
+
+        unordered_set<int> visited;
+        int result = 0;
+        pq.push({0, *vertices.begin()});
+
+        while (!pq.empty()) {
+            int weight = pq.top().first;
+            int u = pq.top().second;
+            pq.pop();
+
+            if (visited.find(u) != visited.end()) {
+                continue;
+            }
+
+            result += weight;
+            visited.insert(u);
+            for (const Edge& e : graph.at(u)) {
+                if (!e.isOpen)
+                    continue;
+                if (!vertices.count(e.to))
+                    continue;
+                if (visited.find(e.to) == visited.end())
+                    pq.push({e.weight, e.to});
+            }
+        }
+        return result;
+    }
 };
