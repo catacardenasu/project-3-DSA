@@ -5,6 +5,35 @@
 
 using namespace std;
 
+//helpers
+vector<string> split(const string& line) const;
+void CampusCompass::parseInsert(const string& command, string& name, string& id, int& residenceId, vector<string>& classCodes){
+    size_t q1 = command.find('"');
+    size_t q2 = command.find('"', q1 + 1);
+    name = command.substr(q1 + 1, q2 - q1 - 1);
+
+    vector<string> args = split(command.substr(q2 + 1));
+    id = args[0];
+    residenceId = stoi(args[1]);
+    int n = stoi(args[2]);
+    classCodes.assign(args.begin() + 3, args.begin() + 3 + n);
+}
+vector<pair<int, int>> parseToggle(const vector<string>& tokens) {
+    int n = stoi(tokens[1]);
+    vector<pair<int, int>> edges;
+    for (int i = 0; i < n; i++) {
+        edges.push_back({stoi(tokens[2 + 2 * i]), stoi(tokens[3 + 2 * i])});
+    }
+    return edges;
+}
+int toMinutes(const string& hhmm) const;                          // "10:40" -> 640
+void CampusCompass::removeClassFromStudent(const string& id, const string& code) {
+    students[id].classes.erase(code);
+    if (students[id].classes.empty()) {
+        students.erase(id);
+    }
+}
+
 string CampusCompass::insert(const string &name, const string &id, int residenceId, const vector<string> &classCodes) {
     if (!DataValidation::isValidName(name) || !DataValidation::isValidUFID(id)) {
         return "unsuccessful";
@@ -48,6 +77,7 @@ string CampusCompass::dropClass(const string &id, const string &classCode) {
     if (students.find(id) == students.end() || students[id].classes.find(classCode) == students[id].classes.end()) {
         return "unsuccessful";
     }
+    removeClassFromStudent(id, classCode);
     students[id].classes.erase(classCode);
     if (students[id].classes.empty()) {
         students.erase(id);
@@ -56,16 +86,54 @@ string CampusCompass::dropClass(const string &id, const string &classCode) {
 }
 
 string CampusCompass::replaceClass(const string &id, const string &oldCode, const string &newCode) {
-
+    if (!DataValidation::isValidClassCode(newCode) || !DataValidation::isValidUFID(id)) {
+        return "unsuccessful";
+    }
+    if (students[id].classes.find(newCode) != students[id].classes.end() || students[id].classes.find(oldCode) == students[id].classes.end()) {
+        return "unsuccessful";
+    }
+    students[id].classes.erase(oldCode);
+    students[id].classes.insert(newCode);
+    return "successful";
 }
 
 string CampusCompass::removeClass(const string &classCode) {
+    if (!DataValidation::isValidClassCode(classCode) || classes.find(classCode) == classes.end()) {
+        return "unsuccessful";
+    }
+    int removed = 0;
+    for (auto it = students.begin(); it != students.end();) {
+        if (it->second.classes.find(classCode) != it->second.classes.end()) {
+            it->second.classes.erase(classCode);
+            removed++;
+            if (it->second.classes.empty()) {
+                it = students.erase(it);
+                continue;
+            }
+        }
+        ++it;
+    }
+    if (removed == 0) {
+        return "unsuccessful";
+    }
+    return to_string(removed);
 }
 
 string CampusCompass::toggleEdgesClosure(const vector<pair<int, int>> &edges) {
+    for (const auto& edge : edges) {
+        graph.toggleEdge(edge.first, edge.second);
+    }
+    return "successful";
 }
 
 string CampusCompass::checkEdgeStatus(int location1, int location2) {
+    if (graph.getEdge(location1, location2) == nullptr) {
+        return "DNE";
+    }
+    if (graph.getEdge(location1, location2)->isOpen) {
+        return "open";
+    }
+    return "closed";
 }
 
 string CampusCompass::isConnected(int location1, int location2) {
@@ -76,10 +144,42 @@ string CampusCompass::isConnected(int location1, int location2) {
 }
 
 string CampusCompass::printShortestEdges(const string &id) {
+    int source = students[id].residenceId;
+    unordered_map<int, int> parent;
+    unordered_map<int, int> distances = graph.dijkstra(source, parent);
+
+    string output = "Time For Shortest Edges: " + students[id].name;
+    for (const string& code : students[id].classes) {
+        int location = classes.at(code).locationId;
+        int time = -1;
+        if (distances.count(location) && distances.at(location) != INT_MAX) {
+            time = distances.at(location);
+        }
+        output += "\n" + code + ": " + to_string(time);
+    }
+    return output;
 
 }
 
 string CampusCompass::printStudentZone(const string &id) {
+    unordered_map<int, int> parent;
+    unordered_map<int, int> distance = graph.dijkstra(students[id].residenceId, parent);
+
+    unordered_set<int> vertices;
+    vertices.insert(students[id].residenceId);
+    for (const string& code : students[id].classes) {
+        int node = classes.at(code).locationId;
+        if (!distance.count(node) || distance.at(node) == INT_MAX) {
+            continue;
+        }
+        while (node != students[id].residenceId) {
+            vertices.insert(node);
+            node = parent.at(node);
+        }
+    }
+
+    int cost = graph.mstCost(vertices);
+    return "Student Zone Cost For " + students[id].name + ": " + to_string(cost);
 }
 
 
