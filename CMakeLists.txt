@@ -23,7 +23,6 @@ add_executable(Main
         src/main.cpp # your main file
         src/CampusCompass.cpp
         src/CampusCompass.h
-        src/Graph.cpp
         src/Graph.h
         src/DataValidation.h
         # add your own header files below - should be automatically added in CLion
