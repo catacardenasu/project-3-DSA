@@ -33,6 +33,5 @@ public:
     vector<string> split(const string& line) const;
     void parseInsert(const string& command, string& name, string& id, int& residenceId, vector<string>& classCodes);
     vector<pair<int, int>> parseToggle(const vector<string>& tokens);
-    int toMinutes(const string& hhmm) const;                          // "10:40" -> 640
-    void removeClassFromStudent(const string& id, const string& code);
+    int toMinutes(const string& time) const;
 };

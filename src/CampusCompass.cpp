@@ -6,6 +6,7 @@
 #include <sstream>
 #include <vector>
 #include <fstream>
+#include <algorithm>
 
 using namespace std;
 
@@ -46,12 +47,12 @@ vector<pair<int, int>> parseToggle(const vector<string>& tokens) {
         edges.push_back({stoi(tokens[2 + 2 * i]), stoi(tokens[3 + 2 * i])});
     }
     return edges;
-}                         // "10:40" -> 640
-void CampusCompass::removeClassFromStudent(const string& id, const string& code) {
-    students[id].classes.erase(code);
-    if (students[id].classes.empty()) {
-        students.erase(id);
-    }
+}
+int CampusCompass::toMinutes(const string& time) const {
+    return stoi(time.substr(0, 2)) * 60 + stoi(time.substr(3, 2));   // "10:40" -> 640
+}
+bool startsEarlier(const ClassInfo& a, const ClassInfo& b) {
+    return a.startMinutes < b.startMinutes;
 }
 
 string CampusCompass::insert(const string &name, const string &id, int residenceId, const vector<string> &classCodes) {
@@ -201,8 +202,36 @@ string CampusCompass::printStudentZone(const string &id) {
     return "Student Zone Cost For " + students[id].name + ": " + to_string(cost);
 }
 
-string CampusCompass::verifySchedule(const string &id) {
+string CampusCompass::verifySchedule(const string& id) {
+    if (students.find(id) == students.end() || students.find(id)->second.classes.size() < 2) {
+        return "unsuccessful";
+    }
+    const Student& student = students.find(id)->second;
 
+    vector<ClassInfo> schedule;
+    for (const string& code : student.classes) {
+        schedule.push_back(classes.at(code));
+    }
+    stable_sort(schedule.begin(), schedule.end(), startsEarlier);
+
+    string output = "Schedule Check for " + student.name + ":";
+    for (int i = 0; i + 1 < schedule.size(); i++) {
+        const ClassInfo& current = schedule[i];
+        const ClassInfo& next = schedule[i + 1];
+
+        int gap = next.startMinutes - current.endMinutes;
+
+        unordered_map<int, int> parent;
+        unordered_map<int, int> distances = graph.dijkstra(current.locationId, parent);
+        bool reachable = distances.count(next.locationId) && distances.at(next.locationId) != INT_MAX;
+
+        string status = "unsuccessful";
+        if (reachable && distances.at(next.locationId) <= gap) {
+            status = "successful";
+        }
+        output += "\n" + current.name + " - " + next.name + ": " + status;
+    }
+    return output;
 }
 
 
