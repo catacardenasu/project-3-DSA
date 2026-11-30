@@ -38,17 +38,37 @@ struct Edge {
 class Graph {
     unordered_map<int, vector<Edge>> graph; // by lcoation ID
     unordered_map<int, string> locations;
-    //helper for toggle edge
-    Edge* findEdge(int u, int v);
 
 public:
     //getters
-    const Edge* getEdge(int u, int v) const;
-    bool hasVertex(int id) const;
+    const Edge* getEdge(int u, int v) const {
+        auto it = graph.find(u);
+        if (it == graph.end())
+            return nullptr;
+        for (const Edge& e : it->second)
+            if (e.to == v)
+                return &e;
+        return nullptr;
+    }
+    bool hasVertex(int id) const {
+        return graph.find(id) != graph.end();
+    }
 
     //building the graph
-    void addEdge(int u, int v, int weight, const string& nameU, const string& nameV);
-    void toggleEdge(int u, int v);
+    void addEdge(int u, int v, int weight, const string& nameU, const string& nameV) {
+        graph[u].push_back(Edge{v, weight, true});
+        graph[v].push_back(Edge{u, weight, true});
+        locations[u] = nameU;
+        locations[v] = nameV;
+    }
+    void toggleEdge(int u, int v) {
+        Edge* forward = findEdge(u, v);
+        Edge* backward = findEdge(v, u);
+        if (forward != nullptr)
+            forward->isOpen  = !forward->isOpen;
+        if (backward != nullptr)
+            backward->isOpen = !backward->isOpen;
+    }
 
     //basic graph algos
     unordered_map<int, int> dijkstra(int src, unordered_map<int, int>& parent) const;
