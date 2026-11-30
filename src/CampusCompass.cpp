@@ -2,11 +2,32 @@
 #include "DataValidation.h"
 
 #include <string>
+#include <climits>
+#include <sstream>
+#include <vector>
+#include <fstream>
 
 using namespace std;
 
 //helpers
-vector<string> split(const string& line) const;
+vector<string> CampusCompass::split(const string& line) const {
+    vector<string> tokens;
+    string token;
+    for (char c : line) {
+        if (c == ' ' || c == '\t' || c == '\r') {
+            if (!token.empty()) {
+                tokens.push_back(token);
+                token.clear();
+            }
+        } else {
+            token += c;
+        }
+    }
+    if (!token.empty()) {
+        tokens.push_back(token);
+    }
+    return tokens;
+}
 void CampusCompass::parseInsert(const string& command, string& name, string& id, int& residenceId, vector<string>& classCodes){
     size_t q1 = command.find('"');
     size_t q2 = command.find('"', q1 + 1);
@@ -25,8 +46,7 @@ vector<pair<int, int>> parseToggle(const vector<string>& tokens) {
         edges.push_back({stoi(tokens[2 + 2 * i]), stoi(tokens[3 + 2 * i])});
     }
     return edges;
-}
-int toMinutes(const string& hhmm) const;                          // "10:40" -> 640
+}                         // "10:40" -> 640
 void CampusCompass::removeClassFromStudent(const string& id, const string& code) {
     students[id].classes.erase(code);
     if (students[id].classes.empty()) {
@@ -77,7 +97,6 @@ string CampusCompass::dropClass(const string &id, const string &classCode) {
     if (students.find(id) == students.end() || students[id].classes.find(classCode) == students[id].classes.end()) {
         return "unsuccessful";
     }
-    removeClassFromStudent(id, classCode);
     students[id].classes.erase(classCode);
     if (students[id].classes.empty()) {
         students.erase(id);
@@ -182,20 +201,109 @@ string CampusCompass::printStudentZone(const string &id) {
     return "Student Zone Cost For " + students[id].name + ": " + to_string(cost);
 }
 
+string CampusCompass::verifySchedule(const string &id) {
+
+}
+
 
 CampusCompass::CampusCompass() {
     // initialize your object
 }
 
-bool CampusCompass::ParseCSV(const string &edges_filepath, const string &classes_filepath) {
-    // return boolean based on whether parsing was successful or not
+bool CampusCompass::ParseCSV(const string& edges_filepath, const string& classes_filepath) {
+    fstream fin;
+    string line, word;
+    vector<string> row;
+
+    fin.open(edges_filepath, ios::in);
+    if (!fin.is_open()) {
+        return false;
+    }
+    getline(fin, line);
+    while (getline(fin, line)) {
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        if (line.empty()) {
+            continue;
+        }
+        row.clear();
+        stringstream s(line);
+        while (getline(s, word, ',')) {
+            row.push_back(word);
+        }
+        graph.addEdge(stoi(row[0]), stoi(row[1]), stoi(row[4]), row[2], row[3]);
+    }
+    fin.close();
+
+    fin.open(classes_filepath, ios::in);
+    if (!fin.is_open()) {
+        return false;
+    }
+    getline(fin, line);
+    while (getline(fin, line)) {
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        if (line.empty()) {
+            continue;
+        }
+        row.clear();
+        stringstream s(line);
+        while (getline(s, word, ',')) {
+            row.push_back(word);
+        }
+        classes[row[0]] = ClassInfo{row[0], stoi(row[1]), toMinutes(row[2]), toMinutes(row[3])};
+    }
+    fin.close();
+
     return true;
 }
 
-bool CampusCompass::ParseCommand(const string &command) {
-    // do whatever regex you need to parse validity
-    // hint: return a boolean for validation when testing. For example:
-    bool is_valid = true; // replace with your actual validity checking
+bool CampusCompass::ParseCommand(const string& command) {
+    static const unordered_set<string> validCommands = {"insert", "remove", "dropClass", "replaceClass", "removeClass", "toggleEdgesClosure", "checkEdgeStatus", "isConnected", "printShortestEdges", "printStudentZone", "verifySchedule"};
 
-    return is_valid;
+    vector<string> tokens = split(command);
+    string result = "unsuccessful";
+
+    bool isValid = !tokens.empty() && validCommands.count(tokens[0]);
+    if (isValid) {
+        if (tokens[0] == "insert") {
+            isValid = DataValidation::isValidInsert(command);
+        } else {
+            isValid = DataValidation::hasValidArguments(tokens);
+        }
+    }
+
+    if (isValid) {
+        const string& cmd = tokens[0];
+        if (cmd == "insert") {
+            string name, id;
+            int residenceId = 0;
+            vector<string> classCodes;
+            parseInsert(command, name, id, residenceId, classCodes);
+            result = insert(name, id, residenceId, classCodes);
+        } else if (cmd == "remove") {
+            result = remove(tokens[1]);
+        } else if (cmd == "dropClass") {
+            result = dropClass(tokens[1], tokens[2]);
+        } else if (cmd == "replaceClass") {
+            result = replaceClass(tokens[1], tokens[2], tokens[3]);
+        } else if (cmd == "removeClass") {
+            result = removeClass(tokens[1]);
+        } else if (cmd == "toggleEdgesClosure") {
+            result = toggleEdgesClosure(parseToggle(tokens));
+        } else if (cmd == "checkEdgeStatus") {
+            result = checkEdgeStatus(stoi(tokens[1]), stoi(tokens[2]));
+        } else if (cmd == "isConnected") {
+            result = isConnected(stoi(tokens[1]), stoi(tokens[2]));
+        } else if (cmd == "printShortestEdges") {
+            result = printShortestEdges(tokens[1]);
+        } else if (cmd == "printStudentZone") {
+            result = printStudentZone(tokens[1]);
+        }
+    }
+
+    cout << result << endl;
+    return result != "unsuccessful";
 }
