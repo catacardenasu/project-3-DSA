@@ -5,6 +5,8 @@
 #include <unordered_map>
 #include <set>
 #include <unordered_set>
+#include <queue>
+#include <stack>
 
 using namespace std;
 
@@ -50,6 +52,33 @@ public:
 
     //basic graph algos
     unordered_map<int, int> dijkstra(int src, unordered_map<int, int>& parent) const;
-    bool stPath(int a, int b) const;
+    bool stPath(int a, int b) const {
+        if (a==b)
+            return true;
+        if (graph.find(a) == graph.end() || graph.find(b) == graph.end())
+            return false;
+
+        set<int> visited;
+        queue<int> q;
+        visited.insert(a);
+        q.push(a);
+        while (!q.empty()) {
+            int u = q.front();
+            q.pop();
+            for (const Edge& e : graph.at(u)) {
+                if (!e.isOpen)
+                    continue;
+                int v = e.to;
+                if (v == b) {
+                    return true;
+                }
+                if (visited.find(v) == visited.end()) {
+                    visited.insert(v);
+                    q.push(v);
+                }
+            }
+        }
+        return false;
+    }
     int mstCost(const unordered_set<int>& vertices) const;
 };
