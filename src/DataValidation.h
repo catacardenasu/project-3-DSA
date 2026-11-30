@@ -2,9 +2,6 @@
 //
 // Created by catac_07fjpav on 11/26/2026.
 //
-
-#ifndef PROJECT3_DATAVALIDATION_H
-#define PROJECT3_DATAVALIDATION_H
 #include <string>
 #include <vector>
 #include <regex>
@@ -92,6 +89,3 @@ public:
     }
     DataValidation() = delete;
 };
-
-
-#endif //PROJECT3_DATAVALIDATION_H
