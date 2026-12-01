@@ -3,82 +3,115 @@
 
 // change if you choose to use a different header name
 #include "CampusCompass.h"
+#include "DataValidation.h"
 
 using namespace std;
 
 // the syntax for defining a test is below. It is important for the name to be
 // unique, but you can group multiple tests with [tags]. A test can have
 // [multiple][tags] using that syntax.
-TEST_CASE("Example Test Name - Change me!", "[tag]") {
-  // instantiate any class members that you need to test here
-  int one = 1;
+TEST_CASE("Commands that result in unsuccessful", "[unsuccessful]") {
+  CampusCompass compass;
+  REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
 
-  // anything that evaluates to false in a REQUIRE block will result in a
-  // failing test
-  REQUIRE(one == 0); // fix me!
+  SECTION("Name contains digits") {
+    REQUIRE(DataValidation::isValidName("A11y") == false);
+    REQUIRE(compass.ParseCommand(R"(insert "A11y" 45679999 1 1 COP3530)") == false);
+  }
 
-  // all REQUIRE blocks must evaluate to true for the whole test to pass
-  REQUIRE(false); // also fix me!
+  SECTION("UFID is not 8 digits") {
+    REQUIRE(DataValidation::isValidUFID("4567999") == false);
+    REQUIRE(DataValidation::isValidUFID("456799999") == false);
+    REQUIRE(compass.ParseCommand(R"(insert "Cata" 4567999 1 1 COP3530)") == false);
+  }
+
+  SECTION("Class code is lowercase") {
+    REQUIRE(DataValidation::isValidClassCode("cop3530") == false);
+    REQUIRE(compass.ParseCommand(R"(insert "Cata" 45679999 1 1 cop3530)") == false);
+  }
+
+  SECTION("N does not match the number of class codes") {
+    REQUIRE(DataValidation::isValidInsert(R"(insert "Alice" 45679999 1 2 COP3530)") == false);
+    REQUIRE(compass.ParseCommand(R"(insert "Cata" 45679999 1 2 COP3530)") == false);
+  }
+
+  SECTION("More than 6 classes") {
+    REQUIRE(DataValidation::isValidClassCount(7) == false);
+    REQUIRE(compass.ParseCommand(R"(insert "Cata" 45679999 1 7 COP3530 COP3502 COP3503 MAC2311 CDA3101 EEL3701 PHY2048)") == false);
+  }
+
+  SECTION("Missing argument") {
+    REQUIRE(compass.ParseCommand("dropClass 45679999") == false);
+  }
 }
 
-TEST_CASE("Test 2", "[tag]") {
-  // you can also use "sections" to share setup code between tests, for example:
-  int one = 1;
+TEST_CASE("Edge cases", "[edge]") {
+  CampusCompass compass;
+  REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
 
-  SECTION("num is 2") {
-    int num = one + 1;
-    REQUIRE(num == 2);
-  };
+  SECTION("Removing a student that doesn't exist") {
+    REQUIRE(compass.remove("12345678") == "unsuccessful");
+  }
 
-  SECTION("num is 3") {
-    int num = one + 2;
-    REQUIRE(num == 3);
-  };
+  SECTION("Inserting a duplicate UFID") {
+    REQUIRE(compass.ParseCommand(R"(insert "Cata" 12345678 1 1 COP3530)") == true);
+    REQUIRE(compass.ParseCommand(R"(insert "Misha" 12345678 1 1 COP3502)") == false);
+  }
 
-  // each section runs the setup code independently to ensure that they don't
-  // affect each other
+  SECTION("Dropping a class the student doesn't have") {
+    REQUIRE(compass.ParseCommand(R"(insert "Cata" 12345678 1 1 COP3530)") == true);
+    REQUIRE(compass.dropClass("12345678", "COP3502") == "unsuccessful");
+  }
+
+  SECTION("removeClass when no student has the class") {
+    REQUIRE(compass.removeClass("MAC2311") == "unsuccessful");
+  }
+
+  SECTION("Checking an edge that doesn't exist") {
+    REQUIRE(compass.checkEdgeStatus(1, 56) == "DNE");
+  }
 }
 
-// Refer to Canvas for a list of required tests. 
-// We encourage you to write more than required to ensure proper functionality, but only the ones on Canvas will be graded.
+TEST_CASE("dropClass, removeClass, remove, and replaceClass", "[commands]") {
+  CampusCompass compass;
+  REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
+  REQUIRE(compass.ParseCommand(R"(insert "Cata" 11111111 1 2 COP3530 MAC2311)") == true);
+  REQUIRE(compass.ParseCommand(R"(insert "Misha" 22222222 1 1 COP3530)") == true);
 
-// See the following for an example of how to easily test your output.
-// Note that while this works, I recommend also creating plenty of unit tests for particular functions within your code.
-// This pattern should only be used for final, end-to-end testing.
+  SECTION("replaceClass") {
+    REQUIRE(compass.replaceClass("11111111", "MAC2311", "CDA3101") == "successful");
+    REQUIRE(compass.replaceClass("11111111", "MAC2311", "CDA3101") == "unsuccessful");   // no longer has MAC2311
+  }
 
-// This uses C++ "raw strings" and assumes your CampusCompass outputs a string with
-//   the same thing you print.
-TEST_CASE("Example CampusCompass Output Test", "[flag]") {
-  // the following is a "raw string" - you can write the exact input (without
-  //   any indentation!) and it should work as expected
-  // this is based on the input and output of the first public test case
-  string input = R"(6
-insert "Student A" 10000001 1 1 COP3502
-insert "Student B" 10000002 1 1 COP3502
-insert "Student C" 10000003 1 2 COP3502 MAC2311
-dropClass 10000001 COP3502
-remove 10000001
-removeClass COP3502
-)";
+  SECTION("removeClass") {
+    REQUIRE(compass.removeClass("COP3530") == "2");
+    REQUIRE(compass.remove("22222222") == "unsuccessful");
+  }
 
-  string expectedOutput = R"(successful
-successful
-successful
-successful
-unsuccessful
-2
-)";
+  SECTION("dropClass") {
+    REQUIRE(compass.dropClass("22222222", "COP3530") == "successful");
+    REQUIRE(compass.remove("22222222") == "unsuccessful");
+  }
 
-  string actualOutput;
+  SECTION("remove") {
+    REQUIRE(compass.remove("11111111") == "successful");
+    REQUIRE(compass.remove("11111111") == "unsuccessful");
+  }
+}
 
-  // somehow pass your input into your CampusCompass and parse it to call the
-  // correct functions, for example:
-  /*
-  CampusCompass c;
-  c.parseInput(input)
-  // this would be some function that sends the output from your class into a string for use in testing
-  actualOutput = c.getStringRepresentation()
-  */
+TEST_CASE("printShortestEdges before and after closing edges", "[shortest]") {
+  CampusCompass compass;
+  REQUIRE(compass.ParseCSV("data/edges.csv", "data/classes.csv"));
 
-  REQUIRE(actualOutput == expectedOutput);
+
+  REQUIRE(compass.ParseCommand(R"(insert "Cata" 11111111 1 1 PHY2049)") == true);
+
+  SECTION("Reachable, then unreachable after closing 49 - 56") {
+    REQUIRE(compass.printShortestEdges("11111111") == "Time For Shortest Edges: Cata\nPHY2049: 20");
+
+    REQUIRE(compass.toggleEdgesClosure({{49, 56}}) == "successful");
+    REQUIRE(compass.checkEdgeStatus(49, 56) == "closed");
+
+    REQUIRE(compass.printShortestEdges("11111111") == "Time For Shortest Edges: Cata\nPHY2049: -1");
+  }
 }

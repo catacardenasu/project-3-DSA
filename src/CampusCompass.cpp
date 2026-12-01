@@ -40,7 +40,7 @@ void CampusCompass::parseInsert(const string& command, string& name, string& id,
     int n = stoi(args[2]);
     classCodes.assign(args.begin() + 3, args.begin() + 3 + n);
 }
-vector<pair<int, int>> parseToggle(const vector<string>& tokens) {
+vector<pair<int, int>> CampusCompass::parseToggle(const vector<string>& tokens) {
     int n = stoi(tokens[1]);
     vector<pair<int, int>> edges;
     for (int i = 0; i < n; i++) {
@@ -215,7 +215,7 @@ string CampusCompass::verifySchedule(const string& id) {
     stable_sort(schedule.begin(), schedule.end(), startsEarlier);
 
     string output = "Schedule Check for " + student.name + ":";
-    for (int i = 0; i + 1 < schedule.size(); i++) {
+    for (size_t i = 0; i + 1 < schedule.size(); i++) {
         const ClassInfo& current = schedule[i];
         const ClassInfo& next = schedule[i + 1];
 

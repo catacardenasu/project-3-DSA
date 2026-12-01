@@ -18,8 +18,8 @@ using namespace std;
 struct ClassInfo {
     string name;
     int locationId;
-    int startMinutes; // only fro extra credit
-    int endMinutes; // ec
+    int startMinutes;
+    int endMinutes;
 };
 
 struct Student {

@@ -49,7 +49,7 @@ public:
             auto n = stoi(tokens[1]);
             if (argCount != 1 + 2 * n)
                 return false;
-            for (int i = 2; i < tokens.size(); i++)
+            for (size_t i = 2; i < tokens.size(); i++)
                 if (!isInteger(tokens[i]))
                     return false;
             return true;
@@ -85,7 +85,7 @@ public:
         int n = stoi(args[2]);
         if (!isValidClassCount(n))
             return false;
-        return args.size() == 3 + n;
+        return args.size() == static_cast<size_t>(3 + n);
     }
     DataValidation() = delete;
 };
