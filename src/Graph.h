@@ -7,6 +7,7 @@
 #include <unordered_set>
 #include <queue>
 #include <stack>
+#include <climits>
 
 using namespace std;
 
@@ -109,7 +110,7 @@ public:
         if (graph.find(a) == graph.end() || graph.find(b) == graph.end())
             return false;
 
-        set<int> visited;
+        unordered_set<int> visited;
         queue<int> q;
         visited.insert(a);
         q.push(a);

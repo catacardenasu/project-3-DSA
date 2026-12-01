@@ -208,28 +208,28 @@ string CampusCompass::verifySchedule(const string& id) {
     }
     const Student& student = students.find(id)->second;
 
-    vector<ClassInfo> schedule;
+    vector<pair<int, string>> schedule;
     for (const string& code : student.classes) {
-        schedule.push_back(classes.at(code));
+        schedule.push_back({classes.at(code).startMinutes, code});
     }
-    stable_sort(schedule.begin(), schedule.end(), startsEarlier);
+    sort(schedule.begin(), schedule.end());
 
     string output = "Schedule Check for " + student.name + ":";
-    for (size_t i = 0; i + 1 < schedule.size(); i++) {
-        const ClassInfo& current = schedule[i];
-        const ClassInfo& next = schedule[i + 1];
+    for (int i = 0; i + 1 < schedule.size(); i++) {
+        string& currentCode = schedule[i].second;
+        string& nextCode = schedule[i + 1].second;
+        const ClassInfo& current = classes.at(currentCode);
+        const ClassInfo& next = classes.at(nextCode);
 
         int gap = next.startMinutes - current.endMinutes;
-
         unordered_map<int, int> parent;
         unordered_map<int, int> distances = graph.dijkstra(current.locationId, parent);
         bool reachable = distances.count(next.locationId) && distances.at(next.locationId) != INT_MAX;
-
         string status = "unsuccessful";
         if (reachable && distances.at(next.locationId) <= gap) {
             status = "successful";
         }
-        output += "\n" + current.name + " - " + next.name + ": " + status;
+        output += "\n" + currentCode + " - " + nextCode + ": " + status;
     }
     return output;
 }
